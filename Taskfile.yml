@@ -81,6 +81,27 @@ tasks:
     desc: Reorder struct fields for optimal memory alignment.
     cmd: betteralign -apply ./...
 
+  # Style guards (go-architect): no one-line bodies, no separator comments, no anonymous
+  # interfaces. Opt-in, as the skill recommends, because a legacy repo may need a cleanup pass.
+  check:style:oneline:
+    desc: Fail on a one-line function body
+    cmd: ./scripts/check-no-oneline-functions.sh .
+
+  check:style:separators:
+    desc: Fail on a decorative separator comment
+    cmd: ./scripts/check-no-separator-comments.sh .
+
+  check:style:anonymous:
+    desc: Fail on an inline interface instead of a named one
+    cmd: ./scripts/check-no-anonymous-interfaces.sh .
+
+  check:style:
+    desc: Run the three go-architect style guards
+    cmds:
+      - task: check:style:oneline
+      - task: check:style:separators
+      - task: check:style:anonymous
+
   # Security Scanning Tasks
 
   scan:fs:
@@ -114,6 +135,10 @@ tasks:
         cmd: echo '{{.VERSION}}' | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "Invalid version {{.VERSION}} — expected X.Y.Z"; exit 1; }
       - git tag -m "{{.TAG}}" {{.TAG}}
       - git push origin {{.TAG}}
+
+  ci:local:
+    desc: Run the CI workflow locally with act
+    cmd: act push
 
   # Convenience
 

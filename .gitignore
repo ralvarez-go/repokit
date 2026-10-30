@@ -6,3 +6,6 @@ docs/internal/
 
 coverage.out
 coverage.html
+
+.env.local
+.artifacts/

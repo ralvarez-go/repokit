@@ -6,6 +6,7 @@ consumer pins it as a tool (`go get -tool .../cmd/diagrams`) and runs it from a 
 ## Commands
 
 - `task check` (fmt, align, lint, test, scan); `task test`, `task lint`, `task fmt`, `task scan`
+- `task check:style` (no one-line bodies, no separator comments, no anonymous interfaces), `task ci:local` (act)
 - `task tag VERSION=x.y.z`
 
 ## Layout
@@ -19,3 +20,11 @@ consumer pins it as a tool (`go get -tool .../cmd/diagrams`) and runs it from a 
 - The marker contract (`<!-- diagram: <path> -->` … `<!-- /diagram -->`) is public: change it only
   with a major version and a migration note.
 - Additive changes only; run `git diff <prev-tag>` before tagging.
+
+## Documentación
+
+- Structure and conventions: `docs/README.md`
+- Architecture decisions: `docs/adr/` — read before structural changes; never edit the body of an accepted ADR
+- Pending work: `docs/backlog/repokit.md`; loose ideas go to `docs/backlog/inbox.md`
+- New docs start from `docs/templates/` and carry frontmatter
+- On a relevant change: update `CHANGELOG.md`
