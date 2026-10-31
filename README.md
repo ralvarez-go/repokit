@@ -28,7 +28,7 @@ block (like the example above) is an example, not a block, and is left alone.
 ### As a tool
 
 ```bash
-go get -tool github.com/ralvarezdev/repokit/cmd/diagrams@latest
+go get -tool go.ralvarez.dev/repokit/cmd/diagrams@latest
 go tool diagrams          # write
 go tool diagrams -check   # fail on a stale block or an orphan source
 ```

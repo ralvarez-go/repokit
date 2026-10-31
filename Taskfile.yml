@@ -49,7 +49,7 @@ tasks:
 
   fmt:
     desc: Format code with goimports (stdlib -> third-party -> local)
-    cmd: goimports -w -local github.com/ralvarezdev/repokit .
+    cmd: goimports -w -local go.ralvarez.dev/repokit .
 
   # Linting
 

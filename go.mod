@@ -1,3 +1,3 @@
-module github.com/ralvarezdev/repokit
+module go.ralvarez.dev/repokit
 
 go 1.27.1

@@ -11,7 +11,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/ralvarezdev/repokit/diagrams"
+	"go.ralvarez.dev/repokit/diagrams"
 )
 
 func main() {

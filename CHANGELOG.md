@@ -11,3 +11,9 @@ to [Semantic Versioning](https://semver.org/).
   in sync. `Sync` writes every block from its source, `Check` reports stale blocks and sources no
   block references without writing, and both ignore a marker inside a fenced code block. The
   `cmd/diagrams` tool exposes them as `go tool diagrams [-check] [-sources] [-roots]`.
+
+## [0.2.0] - 2026-10-31
+
+### Changed
+- **Breaking:** the module path is `go.ralvarez.dev/repokit` (was `github.com/ralvarezdev/repokit`); every import changes. Minor bump.
+

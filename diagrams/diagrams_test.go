@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ralvarezdev/repokit/diagrams"
+	"go.ralvarez.dev/repokit/diagrams"
 )
 
 // writeTree writes files under the working directory.
