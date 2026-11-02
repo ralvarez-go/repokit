@@ -25,6 +25,6 @@ consumer pins it as a tool (`go get -tool .../cmd/diagrams`) and runs it from a 
 
 - Structure and conventions: `docs/README.md`
 - Architecture decisions: `docs/adr/` — read before structural changes; never edit the body of an accepted ADR
-- Pending work: `docs/backlog/repokit.md`; loose ideas go to `docs/backlog/inbox.md`
+- Pending work: `docs/backlog/project.md`; loose ideas go to `docs/backlog/project.md`
 - New docs start from `docs/templates/` and carry frontmatter
 - On a relevant change: update `CHANGELOG.md`
