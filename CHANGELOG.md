@@ -6,6 +6,10 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The backlog is one file per item now: `docs/backlog/project.md` plus one file per item under `pending/`, `active/`, `done/` and `archive/`, with the item id in the filename. `docs-architect` 1.1.0 documents both layouts (this one and the list). Documentation only: no runtime change.
+
 ### Added
 - `diagrams`: keeps Mermaid sources in `docs/diagrams/*.mmd` and the markdown blocks that show them
   in sync. `Sync` writes every block from its source, `Check` reports stale blocks and sources no
