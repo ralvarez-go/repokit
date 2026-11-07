@@ -6,7 +6,10 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-07
+
 ### Changed
+- **Breaking:** the module path is `go.ralva.dev/repokit` (was `go.ralvarez.dev/repokit`); every import changes. The old host keeps serving the earlier tags. Minor bump.
 
 - The backlog is one file per item now: `docs/backlog/project.md` plus one file per item under `pending/`, `active/`, `done/` and `archive/`, with the item id in the filename. `docs-architect` 1.1.0 documents both layouts (this one and the list). Documentation only: no runtime change.
 

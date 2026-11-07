@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://golangci-lint.run/jsonschema/golangci.jsonschema.json
-# golangci-lint configuration for go.ralvarez.dev/repokit
+# golangci-lint configuration for go.ralva.dev/repokit
 # Based on v2.5.0 best practices + Go 1.27 architecture recommendations
 # Last updated: 2026-07-06
 
@@ -33,7 +33,7 @@ formatters:
   settings:
     goimports:
       local-prefixes:
-        - go.ralvarez.dev/repokit
+        - go.ralva.dev/repokit
 
     golines:
       max-len: 120

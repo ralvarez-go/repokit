@@ -1,3 +1,3 @@
-module go.ralvarez.dev/repokit
+module go.ralva.dev/repokit
 
 go 1.27.1
