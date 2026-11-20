@@ -10,3 +10,6 @@ coverage.html
 .env.local
 .artifacts/
 .opencode/skills/
+
+# rsk skill links (generated)
+.opencode/
