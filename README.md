@@ -70,6 +70,37 @@ case errors.Is(err, diagrams.ErrMissingSource):
 `ErrStale` and `ErrOrphan` can arrive joined: a document can have both a stale block and a source
 nobody references.
 
+## paths
+Fails a repository that imports a retired or unknown `go.ralva.dev/` module path. A retired path
+resolves from the module cache, so the build succeeds while two copies of the same code link at once
+and `errors.As` stops matching across the boundary.
+
+```go
+result, err := paths.Check(paths.Config{Root: "."})
+switch {
+case errors.Is(err, paths.ErrViolations):
+	for _, v := range result.Violations {
+		fmt.Println(v) // path:line: import
+	}
+case err != nil:
+	return err
+}
+```
+
+`DefaultAllowed` is the set that stays outside the `lib` workspace: `lib`, `identity`, `finance`,
+`contracts`, `notifier`, `ralvapass`, `ralvasend`, `ralvadocket`, `ports`, `repokit` and `stylekit`.
+A path matches an entry exactly or with a `/` continuation, so `go.ralva.dev/lib` allows
+`go.ralva.dev/lib/errkind` but `go.ralva.dev/library` does not. `testdata`, `vendor`, `dist`,
+`node_modules`, `.git` and `.codegraph` are skipped; a fixture may hold a retired path on purpose.
+
+### As a tool
+```bash
+go get -tool go.ralva.dev/repokit/cmd/paths@latest
+go tool paths -root .
+go tool paths -allow go.ralva.dev/experimental
+```
+Exit 1 and the violations on stderr; nothing on success.
+
 ## Development
 
 - `task test`, `task lint`, `task check`.

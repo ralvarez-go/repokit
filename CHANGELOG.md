@@ -5,6 +5,12 @@ All notable changes to this module are documented here. The format follows
 to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+## [0.4.0] - 2026-11-21
+### Added
+- `paths`: fails a repository that imports a retired or unknown `go.ralva.dev/` module path. `Check`
+  scans `*.go` imports and `go.mod` requires, skips `testdata`, `vendor` and build output, and
+  returns `ErrViolations` with a sorted report. The `cmd/paths` tool exposes it as
+  `go tool paths [-root] [-allow]`.
 
 ## [0.3.0] - 2026-11-07
 
