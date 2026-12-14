@@ -3,10 +3,12 @@
 Developer tooling shared by the `ralvarezdev` Go repositories. It is not part of the product: a
 consumer pins it as a tool and runs it from a task.
 
-Today it ships one package:
+Today it ships two packages:
 
 - **`diagrams`** — keeps Mermaid sources and the markdown blocks that show them in sync, so a
   diagram lives once and the README and the guides cannot drift from it.
+- **`paths`** — fails a repository that imports a retired or unknown `go.ralva.dev/` module path
+  (see [paths](#paths)).
 
 ## diagrams
 
