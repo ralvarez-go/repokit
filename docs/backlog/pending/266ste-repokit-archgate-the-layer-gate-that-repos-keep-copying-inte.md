@@ -18,3 +18,5 @@ topics:
 - ralvafi (651): not read yet.
 - busbar (914): it is the automation-labs family and must not import go.ralva.dev; its gate stays in busbar or gets a planttalk equivalent. Do not migrate it here.
 - Engine gaps before a full adoption: test-only scope, unreached-package check, package-name check.
+
+**2026-12-17: the three adoption gaps are closed.** `Rule.Scope` (`ScopeAny`/`ScopeProd`/`ScopeTest`) makes a production-only or test-only rule possible, with `Config.IncludeTests` deciding whether any-scope rules also read test imports. `Unreached(cfg)` reports packages nothing imports (root and main are entries) with a shrink-only exception map, and `PackageNames(cfg)` reports a declared name that differs from its directory (main and gen skipped) with the same baseline. `Edge` now carries `Test`, and `LayerRules` covers rank tables. Tests and golangci-lint are green.
