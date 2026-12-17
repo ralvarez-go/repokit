@@ -24,7 +24,6 @@ func writeTree(t *testing.T, files map[string]string) {
 	}
 }
 
-//nolint:paralleltest // it changes the working directory
 func TestSync_writesTheBlockAndCheckPasses(t *testing.T) {
 	t.Chdir(t.TempDir())
 	writeTree(t, map[string]string{
@@ -51,7 +50,6 @@ func TestSync_writesTheBlockAndCheckPasses(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // it changes the working directory
 func TestCheck_reportsAStaleBlock(t *testing.T) {
 	t.Chdir(t.TempDir())
 	writeTree(t, map[string]string{
@@ -65,7 +63,6 @@ func TestCheck_reportsAStaleBlock(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // it changes the working directory
 func TestCheck_joinsStaleAndOrphan(t *testing.T) {
 	t.Chdir(t.TempDir())
 	writeTree(t, map[string]string{
@@ -80,7 +77,6 @@ func TestCheck_joinsStaleAndOrphan(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // it changes the working directory
 func TestCheck_ignoresAnExampleInsideAFence(t *testing.T) {
 	t.Chdir(t.TempDir())
 	writeTree(t, map[string]string{
@@ -97,7 +93,6 @@ func TestCheck_ignoresAnExampleInsideAFence(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // it changes the working directory
 func TestCheck_rejectsAMalformedBlock(t *testing.T) {
 	t.Chdir(t.TempDir())
 	writeTree(t, map[string]string{
@@ -110,7 +105,6 @@ func TestCheck_rejectsAMalformedBlock(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // it changes the working directory
 func TestCheck_rejectsAMissingSource(t *testing.T) {
 	t.Chdir(t.TempDir())
 	writeTree(t, map[string]string{
@@ -123,7 +117,6 @@ func TestCheck_rejectsAMissingSource(t *testing.T) {
 	}
 }
 
-//nolint:paralleltest // it changes the working directory
 func TestSync_reportsAnOrphan(t *testing.T) {
 	t.Chdir(t.TempDir())
 	writeTree(t, map[string]string{
