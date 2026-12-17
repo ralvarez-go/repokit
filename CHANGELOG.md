@@ -5,6 +5,13 @@ All notable changes to this module are documented here. The format follows
 to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
+
+## [0.4.1] - 2026-12-17
+### Added
+- `paths`: allow the `go.ralva.dev/ralvaledger` module tree. The ledger service publishes its
+  consumer surface as the nested `client/` module, so consumers import it the same way they import
+  `go.ralva.dev/finance` or `go.ralva.dev/identity`.
+
 ## [0.4.0] - 2026-11-21
 ### Added
 - `paths`: fails a repository that imports a retired or unknown `go.ralva.dev/` module path. `Check`

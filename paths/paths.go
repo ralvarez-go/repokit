@@ -39,6 +39,7 @@ var (
 		"go.ralva.dev/ralvapass",
 		"go.ralva.dev/ralvasend",
 		"go.ralva.dev/ralvadocket",
+		"go.ralva.dev/ralvaledger",
 		"go.ralva.dev/ports",
 		"go.ralva.dev/repokit",
 		"go.ralva.dev/stylekit",
