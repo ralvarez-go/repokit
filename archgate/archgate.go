@@ -267,26 +267,39 @@ func finding(e Edge, rule, reason string) Finding {
 	return Finding{Edge: e, Rule: rule, Reason: reason}
 }
 
-// Match reports whether pattern matches p: "**" matches everything, otherwise
-// exact, a prefix ending in "/**" (the prefix itself included), or a
-// per-segment shell pattern.
+// Match reports whether pattern matches p. A pattern is a slash-separated
+// sequence of segments: a literal or shell pattern per segment (path.Match), and
+// "**" which matches zero or more segments. So "auth/**" is auth and everything
+// below it, "*/mcp/**" is every context's MCP tree, and "**/postgres/**" is any
+// Postgres adapter.
 func Match(pattern, p string) bool {
-	switch {
-	case pattern == "**":
-		return true
-	case pattern == p:
-		return true
-	case strings.HasSuffix(pattern, "/**"):
-		prefix := strings.TrimSuffix(pattern, "/**")
+	return matchSegments(strings.Split(pattern, "/"), strings.Split(p, "/"))
+}
 
-		return p == prefix || strings.HasPrefix(p, prefix+"/")
-	case strings.Contains(pattern, "*"):
-		ok, err := path.Match(pattern, p)
+// matchSegments matches the remaining pattern segments against the remaining
+// path segments.
+func matchSegments(pattern, segments []string) bool {
+	if len(pattern) == 0 {
+		return len(segments) == 0
+	}
+	if pattern[0] == "**" {
+		if len(pattern) == 1 {
+			return true
+		}
+		for i := range len(segments) + 1 {
+			if matchSegments(pattern[1:], segments[i:]) {
+				return true
+			}
+		}
 
-		return err == nil && ok
-	default:
 		return false
 	}
+	if len(segments) == 0 {
+		return false
+	}
+	ok, err := path.Match(pattern[0], segments[0])
+
+	return err == nil && ok && matchSegments(pattern[1:], segments[1:])
 }
 
 // violation returns the first rule or rank that forbids e.

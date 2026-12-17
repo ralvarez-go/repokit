@@ -156,6 +156,10 @@ func TestMatch(t *testing.T) {
 		{pattern: "auth/*", p: "auth/jwt/keys", want: false},
 		{pattern: "net/http", p: "net/http", want: true},
 		{pattern: "**", p: "auth/jwt/keys", want: true},
+		{pattern: "*/mcp/**", p: "movement/mcp/tools", want: true},
+		{pattern: "*/mcp/**", p: "movement/rest", want: false},
+		{pattern: "**/postgres/**", p: "auth/postgres/db", want: true},
+		{pattern: "a/**/c", p: "a/b/d/c", want: true},
 	}
 	for _, tt := range tests {
 		if got := archgate.Match(tt.pattern, tt.p); got != tt.want {
