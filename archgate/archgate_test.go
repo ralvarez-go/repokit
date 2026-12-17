@@ -315,3 +315,63 @@ func TestRank(t *testing.T) {
 		t.Fatalf("findings = %v, want only domain -> adapter", findings)
 	}
 }
+
+func TestRankScopedRule(t *testing.T) {
+	t.Parallel()
+
+	ranks := map[string]int{"inward": 1, "adapter": 2}
+	cfg := baseConfig(newModule(t, map[string]string{
+		"inward/i.go":  "package inward\n\nimport _ \"net/http\"\n",
+		"adapter/a.go": "package adapter\n\nimport _ \"net/http\"\n",
+	}))
+	cfg.Rank = func(pkg string) (int, bool) {
+		r, ok := ranks[pkg]
+
+		return r, ok
+	}
+	cfg.Rules = []archgate.Rule{{
+		Name: "inward-no-framework", From: "**", To: "net/http", Ranks: []int{1},
+		Reason: "inward packages stay framework-free",
+	}}
+
+	findings, err := archgate.Check(cfg)
+	if err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+	if len(findings) != 1 || findings[0].From != "inward" {
+		t.Fatalf("findings = %v, want only the inward import", findings)
+	}
+}
+
+func TestCheckSymbols(t *testing.T) {
+	t.Parallel()
+
+	root := newModule(t, map[string]string{
+		"a/port.go":      "package a\n\nimport b \"example.com/x/b\"\n\ntype Port interface {\n\tGet() b.Model\n}\n\ntype Fine interface {\n\tGet() string\n}\n",
+		"a/port_test.go": "package a\n\nimport b \"example.com/x/b\"\n\ntype testPort interface {\n\tGet() b.Model\n}\n",
+		"b/b.go":         "package b\n\ntype Model struct{}\n",
+	})
+	cfg := baseConfig(root)
+	rules := []archgate.SymbolRule{{
+		Name: "port-foreign", Files: "*/*.go",
+		Forbid: func(_, imp string) bool { return imp == "example.com/x/b" },
+		Reason: "a port names no other context",
+	}}
+
+	findings, err := archgate.CheckSymbols(cfg, rules)
+	if err != nil {
+		t.Fatalf("CheckSymbols: %v", err)
+	}
+	if len(findings) != 1 || findings[0].From != "a/port.go" {
+		t.Fatalf("findings = %v, want only a/port.go", findings)
+	}
+
+	rules[0].IncludeTests = true
+	findings, err = archgate.CheckSymbols(cfg, rules)
+	if err != nil {
+		t.Fatalf("CheckSymbols: %v", err)
+	}
+	if len(findings) != 2 {
+		t.Fatalf("findings = %v, want the test file too", findings)
+	}
+}

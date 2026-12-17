@@ -9,12 +9,17 @@ package archgate
 import (
 	"errors"
 	"fmt"
+	"go/ast"
 	"go/build"
+	"go/parser"
+	"go/token"
 	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -68,6 +73,10 @@ type Rule struct {
 	To string
 	// Reason says why the import is forbidden.
 	Reason string
+	// Ranks, when set, limits the rule to importing packages whose rank is in
+	// the list. It is how a framework deny applies to the inward packages only,
+	// while an adapter of the same context may still use the framework.
+	Ranks []int
 	// Scope limits the rule to production or test imports; the zero value
 	// reads both.
 	Scope Scope
@@ -115,6 +124,25 @@ type Finding struct {
 	// Reason says why it is a finding.
 	Reason string
 	Edge
+}
+
+// SymbolRule reports a selector expression, in an interface or function type
+// declaration, that names a symbol of a package the rule forbids. It is the
+// AST-level rule an import gate cannot see: a port that names another
+// context's model is coupled even when the import is declared elsewhere.
+type SymbolRule struct {
+	// Forbid decides whether importPath, named in the file at path, is a
+	// violation.
+	Forbid func(path, importPath string) bool
+	// Name is the rule's short label, used in the finding.
+	Name string
+	// Files is a slash-separated glob, relative to the module root, of the
+	// files to parse.
+	Files string
+	// Reason says why the symbol is forbidden.
+	Reason string
+	// IncludeTests also parses _test.go files.
+	IncludeTests bool
 }
 
 // Check walks every package of the module and returns the findings, sorted.
@@ -304,13 +332,16 @@ func matchSegments(pattern, segments []string) bool {
 
 // violation returns the first rule or rank that forbids e.
 func (c Config) violation(e Edge) (name, reason string, ok bool) {
-	if r, ok := c.match(e); ok {
+	fromRank, fromOK := 0, false
+	if c.Rank != nil {
+		fromRank, fromOK = c.Rank(e.From)
+	}
+	if r, ok := c.match(e, fromRank, fromOK); ok {
 		return r.Name, r.Reason, true
 	}
 	if c.Rank == nil || (e.Test && !c.IncludeTests) {
 		return "", "", false
 	}
-	fromRank, fromOK := c.Rank(e.From)
 	toRank, toOK := c.Rank(e.To)
 	if !fromOK || !toOK || toRank <= fromRank {
 		return "", "", false
@@ -319,13 +350,16 @@ func (c Config) violation(e Edge) (name, reason string, ok bool) {
 	return "rank", fmt.Sprintf("%s (rank %d) imports %s (rank %d)", e.From, fromRank, e.To, toRank), true
 }
 
-// match returns the first rule that forbids e.
-func (c Config) match(e Edge) (Rule, bool) {
+// match returns the first rule that forbids e, given the rank of its source.
+func (c Config) match(e Edge, fromRank int, fromRanked bool) (Rule, bool) {
 	for _, r := range c.Rules {
 		if e.Test && !c.IncludeTests && r.Scope != ScopeTest {
 			continue
 		}
 		if !r.Scope.allows(e.Test) {
+			continue
+		}
+		if len(r.Ranks) > 0 && (!fromRanked || !slices.Contains(r.Ranks, fromRank)) {
 			continue
 		}
 		if Match(r.From, e.From) && Match(r.To, e.To) {
@@ -470,4 +504,136 @@ func (e Edge) String() string {
 	}
 
 	return e.From + " -> " + e.To
+}
+
+// CheckSymbols runs the symbol rules over the module and returns the findings,
+// sorted.
+func CheckSymbols(cfg Config, rules []SymbolRule) ([]Finding, error) {
+	if cfg.ModulePath == "" || cfg.Root == "" {
+		return nil, errors.New("archgate: module path and root are required")
+	}
+
+	var findings []Finding
+	for _, r := range rules {
+		found, err := checkSymbolRule(cfg, r)
+		if err != nil {
+			return nil, err
+		}
+		findings = append(findings, found...)
+	}
+
+	return sortFindings(findings), nil
+}
+
+// checkSymbolRule runs one symbol rule.
+func checkSymbolRule(cfg Config, r SymbolRule) ([]Finding, error) {
+	var out []Finding
+	err := filepath.WalkDir(cfg.Root, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return fmt.Errorf("archgate: walk %s: %w", p, err)
+		}
+		if d.IsDir() {
+			if p != cfg.Root && skipDir(d.Name()) {
+				return filepath.SkipDir
+			}
+
+			return nil
+		}
+		if !strings.HasSuffix(p, ".go") || (!r.IncludeTests && strings.HasSuffix(p, "_test.go")) {
+			return nil
+		}
+		rel, err := filepath.Rel(cfg.Root, p)
+		if err != nil {
+			return fmt.Errorf("archgate: rel %s: %w", p, err)
+		}
+		rel = filepath.ToSlash(rel)
+		ok, err := path.Match(r.Files, rel)
+		if err != nil {
+			return fmt.Errorf("archgate: pattern %q: %w", r.Files, err)
+		}
+		if !ok {
+			return nil
+		}
+
+		parsed, err := parser.ParseFile(token.NewFileSet(), p, nil, parser.SkipObjectResolution)
+		if err != nil {
+			return fmt.Errorf("archgate: parse %s: %w", rel, err)
+		}
+		out = append(out, symbolFindings(r, rel, parsed)...)
+
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("archgate: walk %s: %w", cfg.Root, err)
+	}
+
+	return out, nil
+}
+
+// symbolFindings returns one finding per selector in a type declaration that
+// the rule forbids.
+func symbolFindings(r SymbolRule, rel string, file *ast.File) []Finding {
+	imports := importNames(file)
+	var out []Finding
+	for _, decl := range file.Decls {
+		gen, ok := decl.(*ast.GenDecl)
+		if !ok || gen.Tok != token.TYPE {
+			continue
+		}
+		for _, spec := range gen.Specs {
+			typeSpec, ok := spec.(*ast.TypeSpec)
+			if !ok {
+				continue
+			}
+			switch typeSpec.Type.(type) {
+			case *ast.InterfaceType, *ast.FuncType:
+			default:
+				continue
+			}
+			ast.Inspect(typeSpec.Type, func(n ast.Node) bool {
+				sel, ok := n.(*ast.SelectorExpr)
+				if !ok {
+					return true
+				}
+				ident, ok := sel.X.(*ast.Ident)
+				if !ok {
+					return true
+				}
+				imported := imports[ident.Name]
+				if imported == "" || !r.Forbid(rel, imported) {
+					return true
+				}
+				out = append(out, finding(
+					Edge{From: rel, To: imported}, r.Name,
+					fmt.Sprintf("%s names %s.%s: %s", typeSpec.Name.Name, ident.Name, sel.Sel.Name, r.Reason),
+				))
+
+				return true
+			})
+		}
+	}
+
+	return out
+}
+
+// importNames maps each import's local name in file to its package path.
+// Blank and dot imports carry no local name and are skipped.
+func importNames(file *ast.File) map[string]string {
+	out := make(map[string]string, len(file.Imports))
+	for _, imp := range file.Imports {
+		p, err := strconv.Unquote(imp.Path.Value)
+		if err != nil {
+			continue
+		}
+		name := filepath.Base(p)
+		if imp.Name != nil {
+			name = imp.Name.Name
+		}
+		if name == "_" || name == "." {
+			continue
+		}
+		out[name] = p
+	}
+
+	return out
 }
