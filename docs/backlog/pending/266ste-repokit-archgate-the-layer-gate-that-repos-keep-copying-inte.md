@@ -9,3 +9,12 @@ topics:
 373, repuestos 301, plus identity's own). It walks `go/build` imports and enforces a rank per package with shrink-only exceptions; one package with a declarative rank table would remove the copies. Identity's version is the most evolved, read it first. Origin: reuse audit 2026-11-01
 
 **2026-12-17: the engine is in.** `repokit/archgate` now carries `Rule{Name, From, To, Reason}`, `Config{ModulePath, Root, Rules, Exceptions, IncludeTests}`, `Check` and `Match`: it walks the module with `go/build` (no resolution), skips nested modules and build trees, matches exact paths, `/**` prefixes and per-segment globs, and treats the baseline as shrink-only (a stale exception is a finding). Tests cover forbidden edges, the baseline, prefixes, test imports and nested modules; golangci-lint is green. Next: translate each repo's rule table (identity 441, finance 569, ralvafi 651, ralvagym 463, busbar 914) and delete the copies.
+
+**2026-12-17: adoption notes, read before migrating one repo.** `LayerRules` now expands a rank table into the ordered-pair rules, and `Match` treats `a/**` as the prefix plus its children.
+
+- ralvagym (463): the rank table maps directly to `LayerRules`; core/service purity is a deny rule per framework prefix. Two tests are not the engine's job yet: package name vs directory, and unreached packages. Its archtest is also dirty in another session's checkout - do not touch it.
+- identity (441): slices must be expanded into layer pairs (auth -> user, ...), the crypto gate becomes deny rules plus a baseline, and the "only tests import identitytest" rule needs a test-only scope the engine lacks.
+- finance (569): context rules with framework prefixes; it also builds synthetic fixture trees to test its own rules, which stay the consumer's tests.
+- ralvafi (651): not read yet.
+- busbar (914): it is the automation-labs family and must not import go.ralva.dev; its gate stays in busbar or gets a planttalk equivalent. Do not migrate it here.
+- Engine gaps before a full adoption: test-only scope, unreached-package check, package-name check.
