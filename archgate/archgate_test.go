@@ -151,7 +151,7 @@ func TestMatch(t *testing.T) {
 		{pattern: "a", p: "a", want: true},
 		{pattern: "a", p: "a/b", want: false},
 		{pattern: "a/**", p: "a/b/c", want: true},
-		{pattern: "a/**", p: "a", want: false},
+		{pattern: "a/**", p: "a", want: true},
 		{pattern: "auth/*", p: "auth/jwt", want: true},
 		{pattern: "auth/*", p: "auth/jwt/keys", want: false},
 		{pattern: "net/http", p: "net/http", want: true},
@@ -160,5 +160,34 @@ func TestMatch(t *testing.T) {
 		if got := archgate.Match(tt.pattern, tt.p); got != tt.want {
 			t.Errorf("Match(%q, %q) = %t, want %t", tt.pattern, tt.p, got, tt.want)
 		}
+	}
+}
+
+func TestLayerRules(t *testing.T) {
+	t.Parallel()
+
+	rules := archgate.LayerRules([]archgate.Layer{
+		{Name: "domain", Patterns: []string{"domain/**"}},
+		{Name: "adapter", Patterns: []string{"adapter/**"}},
+		{Name: "cmd", Patterns: []string{"cmd/**"}},
+	})
+	if len(rules) != 3 {
+		t.Fatalf("rules = %d, want 3 (domain->adapter, domain->cmd, adapter->cmd)", len(rules))
+	}
+	cfg := archgate.Config{
+		ModulePath: "example.com/x",
+		Root: newModule(t, map[string]string{
+			"domain/d.go":  "package domain\n\nimport _ \"example.com/x/adapter\"\n",
+			"adapter/a.go": "package adapter\n",
+			"cmd/main.go":  "package main\n\nimport _ \"example.com/x/adapter\"\n",
+		}),
+		Rules: rules,
+	}
+	findings, err := archgate.Check(cfg)
+	if err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+	if len(findings) != 1 || findings[0].Rule != "layer:domain->adapter" {
+		t.Fatalf("findings = %v, want only domain -> adapter", findings)
 	}
 }

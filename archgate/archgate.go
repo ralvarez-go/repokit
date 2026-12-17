@@ -58,6 +58,15 @@ type Config struct {
 	IncludeTests bool
 }
 
+// Layer is one rank in a layered architecture, lowest first. A package of a
+// layer may import its own layer or a lower one, never a higher one.
+type Layer struct {
+	// Name is the layer's label, used in the generated rule.
+	Name string
+	// Patterns are the package path patterns of the layer, matched as in Rule.
+	Patterns []string
+}
+
 // Finding is one violation: a forbidden edge, or a stale baseline entry.
 type Finding struct {
 	Edge
@@ -134,7 +143,9 @@ func Match(pattern, p string) bool {
 	case pattern == p:
 		return true
 	case strings.HasSuffix(pattern, "/**"):
-		return strings.HasPrefix(p, strings.TrimSuffix(pattern, "/**")+"/")
+		prefix := strings.TrimSuffix(pattern, "/**")
+
+		return p == prefix || strings.HasPrefix(p, prefix+"/")
 	case strings.Contains(pattern, "*"):
 		ok, err := path.Match(pattern, p)
 
@@ -239,4 +250,30 @@ func sortedEdges(exceptions map[Edge]string) []Edge {
 // String renders the edge as "from -> to".
 func (e Edge) String() string {
 	return e.From + " -> " + e.To
+}
+
+// LayerRules returns one deny rule for every ordered pair where a lower layer
+// imports a higher one, so a repo declares its ranks instead of writing each
+// pair by hand.
+func LayerRules(layers []Layer) []Rule {
+	var rules []Rule
+	for i, from := range layers {
+		for j, to := range layers {
+			if j <= i {
+				continue
+			}
+			for _, fromPattern := range from.Patterns {
+				for _, toPattern := range to.Patterns {
+					rules = append(rules, Rule{
+						Name:   "layer:" + from.Name + "->" + to.Name,
+						From:   fromPattern,
+						To:     toPattern,
+						Reason: from.Name + " must not import " + to.Name + " (a higher layer)",
+					})
+				}
+			}
+		}
+	}
+
+	return rules
 }
