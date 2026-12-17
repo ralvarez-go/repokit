@@ -155,6 +155,7 @@ func TestMatch(t *testing.T) {
 		{pattern: "auth/*", p: "auth/jwt", want: true},
 		{pattern: "auth/*", p: "auth/jwt/keys", want: false},
 		{pattern: "net/http", p: "net/http", want: true},
+		{pattern: "**", p: "auth/jwt/keys", want: true},
 	}
 	for _, tt := range tests {
 		if got := archgate.Match(tt.pattern, tt.p); got != tt.want {

@@ -267,10 +267,13 @@ func finding(e Edge, rule, reason string) Finding {
 	return Finding{Edge: e, Rule: rule, Reason: reason}
 }
 
-// Match reports whether pattern matches p: exact, a prefix ending in "/**"
-// (the prefix itself included), or a per-segment shell pattern.
+// Match reports whether pattern matches p: "**" matches everything, otherwise
+// exact, a prefix ending in "/**" (the prefix itself included), or a
+// per-segment shell pattern.
 func Match(pattern, p string) bool {
 	switch {
+	case pattern == "**":
+		return true
 	case pattern == p:
 		return true
 	case strings.HasSuffix(pattern, "/**"):
@@ -291,7 +294,7 @@ func (c Config) violation(e Edge) (name, reason string, ok bool) {
 	if r, ok := c.match(e); ok {
 		return r.Name, r.Reason, true
 	}
-	if c.Rank == nil {
+	if c.Rank == nil || (e.Test && !c.IncludeTests) {
 		return "", "", false
 	}
 	fromRank, fromOK := c.Rank(e.From)
