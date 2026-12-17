@@ -93,6 +93,10 @@ type Config struct {
 	// PackageNameExceptions is the baseline for PackageNames, with the same
 	// shrink-only rule.
 	PackageNameExceptions map[string]string
+	// Rank assigns a layer rank to a package path, lowest first. An import
+	// from a lower rank to a higher one is a finding unless the baseline
+	// accepts it; an unranked package is not read.
+	Rank func(pkg string) (rank int, ok bool)
 	// ModulePath is the module's import path.
 	ModulePath string
 	// Root is the module root, relative to the running package.
@@ -125,7 +129,7 @@ func Check(cfg Config) ([]Finding, error) {
 
 	for _, p := range pkgs {
 		for _, e := range p.Imports {
-			rule, ok := cfg.match(e)
+			name, reason, ok := cfg.violation(e)
 			if !ok {
 				continue
 			}
@@ -135,7 +139,7 @@ func Check(cfg Config) ([]Finding, error) {
 				continue
 			}
 
-			findings = append(findings, finding(e, rule.Name, rule.Reason))
+			findings = append(findings, finding(e, name, reason))
 		}
 	}
 
@@ -280,6 +284,23 @@ func Match(pattern, p string) bool {
 	default:
 		return false
 	}
+}
+
+// violation returns the first rule or rank that forbids e.
+func (c Config) violation(e Edge) (name, reason string, ok bool) {
+	if r, ok := c.match(e); ok {
+		return r.Name, r.Reason, true
+	}
+	if c.Rank == nil {
+		return "", "", false
+	}
+	fromRank, fromOK := c.Rank(e.From)
+	toRank, toOK := c.Rank(e.To)
+	if !fromOK || !toOK || toRank <= fromRank {
+		return "", "", false
+	}
+
+	return "rank", fmt.Sprintf("%s (rank %d) imports %s (rank %d)", e.From, fromRank, e.To, toRank), true
 }
 
 // match returns the first rule that forbids e.

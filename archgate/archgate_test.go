@@ -287,3 +287,26 @@ func TestPackageNames(t *testing.T) {
 		t.Fatalf("findings = %v, want a, bad and the stale ok", findings)
 	}
 }
+
+func TestRank(t *testing.T) {
+	t.Parallel()
+
+	ranks := map[string]int{"domain": 0, "adapter": 1, "cmd": 2}
+	cfg := baseConfig(newModule(t, map[string]string{
+		"domain/d.go":  "package domain\n\nimport _ \"example.com/x/adapter\"\n",
+		"adapter/a.go": "package adapter\n\nimport _ \"example.com/x/domain\"\n",
+	}))
+	cfg.Rank = func(pkg string) (int, bool) {
+		r, ok := ranks[pkg]
+
+		return r, ok
+	}
+
+	findings, err := archgate.Check(cfg)
+	if err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+	if len(findings) != 1 || findings[0].Rule != "rank" {
+		t.Fatalf("findings = %v, want only domain -> adapter", findings)
+	}
+}
