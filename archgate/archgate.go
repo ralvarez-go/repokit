@@ -18,12 +18,39 @@ import (
 	"strings"
 )
 
+const (
+	// ScopeAny reads production and test imports.
+	ScopeAny Scope = iota
+	// ScopeProd reads production imports only.
+	ScopeProd
+	// ScopeTest reads test imports only.
+	ScopeTest
+)
+
+// ruleBaseline is the finding rule of a stale baseline entry.
+const ruleBaseline = "baseline"
+
 // Edge is one package-to-import dependency, relative to the module root. The
-// module root package is ".".
+// module root package is ".". Test marks an import made from a _test.go file.
 type Edge struct {
 	From string
 	To   string
+	Test bool
 }
+
+// Package is one parsed package of the module.
+type Package struct {
+	// Path is the package directory relative to the module root; "." is the
+	// root package.
+	Path string
+	// Name is the declared package name.
+	Name string
+	// Imports are the package's direct imports, production and test.
+	Imports []Edge
+}
+
+// Scope says which imports a rule reads.
+type Scope uint8
 
 // Rule forbids an import: when From matches the importing package and To
 // matches the imported path, the edge is a finding unless the baseline accepts
@@ -41,21 +68,9 @@ type Rule struct {
 	To string
 	// Reason says why the import is forbidden.
 	Reason string
-}
-
-// Config describes one module to gate.
-type Config struct {
-	// Exceptions is the baseline of accepted edges and why they exist. It may
-	// only shrink: an entry that no longer matches is a finding too.
-	Exceptions map[Edge]string
-	// ModulePath is the module's import path.
-	ModulePath string
-	// Root is the module root, relative to the running package.
-	Root string
-	// Rules are the forbidden edges.
-	Rules []Rule
-	// IncludeTests also reads test imports.
-	IncludeTests bool
+	// Scope limits the rule to production or test imports; the zero value
+	// reads both.
+	Scope Scope
 }
 
 // Layer is one rank in a layered architecture, lowest first. A package of a
@@ -67,22 +82,40 @@ type Layer struct {
 	Patterns []string
 }
 
+// Config describes one module to gate.
+type Config struct {
+	// Exceptions is the baseline of accepted edges and why they exist. It may
+	// only shrink: an entry that no longer matches is a finding too.
+	Exceptions map[Edge]string
+	// UnreachedExceptions is the baseline for Unreached, with the same
+	// shrink-only rule.
+	UnreachedExceptions map[string]string
+	// PackageNameExceptions is the baseline for PackageNames, with the same
+	// shrink-only rule.
+	PackageNameExceptions map[string]string
+	// ModulePath is the module's import path.
+	ModulePath string
+	// Root is the module root, relative to the running package.
+	Root string
+	// Rules are the forbidden edges.
+	Rules []Rule
+	// IncludeTests applies the any-scope rules to test imports too. A
+	// test-scoped rule always reads them.
+	IncludeTests bool
+}
+
 // Finding is one violation: a forbidden edge, or a stale baseline entry.
 type Finding struct {
-	Edge
-	// Rule is the rule's name, or "baseline" for a stale entry.
+	// Rule is the rule's name, or ruleBaseline for a stale entry.
 	Rule string
 	// Reason says why it is a finding.
 	Reason string
+	Edge
 }
 
 // Check walks every package of the module and returns the findings, sorted.
 func Check(cfg Config) ([]Finding, error) {
-	if cfg.ModulePath == "" || cfg.Root == "" {
-		return nil, errors.New("archgate: module path and root are required")
-	}
-
-	edges, err := scan(cfg)
+	pkgs, err := scan(cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -90,54 +123,148 @@ func Check(cfg Config) ([]Finding, error) {
 	matched := make(map[Edge]bool, len(cfg.Exceptions))
 	var findings []Finding
 
-	for _, e := range edges {
-		rule, ok := cfg.match(e)
-		if !ok {
-			continue
-		}
-		if _, accepted := cfg.Exceptions[e]; accepted {
-			matched[e] = true
+	for _, p := range pkgs {
+		for _, e := range p.Imports {
+			rule, ok := cfg.match(e)
+			if !ok {
+				continue
+			}
+			if _, accepted := cfg.Exceptions[e]; accepted {
+				matched[e] = true
 
-			continue
-		}
+				continue
+			}
 
-		findings = append(findings, Finding{
-			Edge: e, Rule: rule.Name, Reason: rule.Reason,
-		})
+			findings = append(findings, finding(e, rule.Name, rule.Reason))
+		}
 	}
 
 	for _, e := range sortedEdges(cfg.Exceptions) {
 		if !matched[e] {
-			findings = append(findings, Finding{
-				Edge: e, Rule: "baseline", Reason: "exception no longer needed, delete it",
-			})
+			findings = append(findings, finding(e, ruleBaseline, "exception no longer needed, delete it"))
 		}
 	}
 
-	sort.Slice(findings, func(i, j int) bool {
-		if findings[i].From != findings[j].From {
-			return findings[i].From < findings[j].From
-		}
-
-		return findings[i].To < findings[j].To
-	})
-
-	return findings, nil
+	return sortFindings(findings), nil
 }
 
-// match returns the first rule that forbids e.
-func (c Config) match(e Edge) (Rule, bool) {
-	for _, r := range c.Rules {
-		if Match(r.From, e.From) && Match(r.To, e.To) {
-			return r, true
+// Unreached reports every package of the module that no other package imports,
+// and every exception that no longer matches. The root package and main
+// packages are entries, so they are never reported.
+func Unreached(cfg Config) ([]Finding, error) {
+	pkgs, err := scan(cfg)
+	if err != nil {
+		return nil, err
+	}
+
+	reached := make(map[string]bool, len(pkgs))
+	for _, p := range pkgs {
+		if p.Path == "." || p.Name == "main" {
+			reached[p.Path] = true
+		}
+		for _, e := range p.Imports {
+			reached[e.To] = true
 		}
 	}
 
-	return Rule{}, false
+	var findings []Finding
+	for _, p := range pkgs {
+		if reached[p.Path] {
+			continue
+		}
+		if _, accepted := cfg.UnreachedExceptions[p.Path]; accepted {
+			continue
+		}
+		findings = append(findings, finding(Edge{From: ".", To: p.Path}, "unreached", "no package imports it"))
+	}
+	for p, reason := range cfg.UnreachedExceptions {
+		if reached[p] {
+			findings = append(findings, finding(
+				Edge{From: ".", To: p}, ruleBaseline,
+				"unreached exception no longer needed ("+reason+"), delete it",
+			))
+		}
+	}
+
+	return sortFindings(findings), nil
 }
 
-// Match reports whether pattern matches p: exact, a prefix ending in "/**", or
-// a per-segment shell pattern.
+// PackageNames reports every package whose declared name differs from its
+// directory, and every exception that no longer matches. main packages and
+// directories named gen are skipped: the process and the generated contract
+// name themselves.
+func PackageNames(cfg Config) ([]Finding, error) {
+	pkgs, err := scan(cfg)
+	if err != nil {
+		return nil, err
+	}
+
+	matched := make(map[string]bool, len(cfg.PackageNameExceptions))
+	var findings []Finding
+	for _, p := range pkgs {
+		if p.Path == "." || p.Name == "main" || filepath.Base(p.Path) == "gen" {
+			continue
+		}
+		want := filepath.Base(p.Path)
+		if p.Name == want {
+			continue
+		}
+		if _, accepted := cfg.PackageNameExceptions[p.Path]; accepted {
+			matched[p.Path] = true
+
+			continue
+		}
+		findings = append(findings, finding(
+			Edge{From: p.Path, To: want}, "package-name",
+			fmt.Sprintf("declares package %s; the directory says %s", p.Name, want),
+		))
+	}
+	for p, reason := range cfg.PackageNameExceptions {
+		if !matched[p] {
+			findings = append(findings, finding(
+				Edge{From: p}, ruleBaseline,
+				"package-name exception no longer needed ("+reason+"), delete it",
+			))
+		}
+	}
+
+	return sortFindings(findings), nil
+}
+
+// LayerRules returns one deny rule for every ordered pair where a lower layer
+// imports a higher one, so a repo declares its ranks instead of writing each
+// pair by hand.
+func LayerRules(layers []Layer) []Rule {
+	var rules []Rule
+	for i, from := range layers {
+		for j, to := range layers {
+			if j <= i {
+				continue
+			}
+			for _, fromPattern := range from.Patterns {
+				for _, toPattern := range to.Patterns {
+					rules = append(rules, Rule{
+						Name:   "layer:" + from.Name + "->" + to.Name,
+						From:   fromPattern,
+						To:     toPattern,
+						Reason: from.Name + " must not import " + to.Name + " (a higher layer)",
+					})
+				}
+			}
+		}
+	}
+
+	return rules
+}
+
+// finding builds a Finding.
+func finding(e Edge, rule, reason string) Finding {
+
+	return Finding{Edge: e, Rule: rule, Reason: reason}
+}
+
+// Match reports whether pattern matches p: exact, a prefix ending in "/**"
+// (the prefix itself included), or a per-segment shell pattern.
 func Match(pattern, p string) bool {
 	switch {
 	case pattern == p:
@@ -155,12 +282,47 @@ func Match(pattern, p string) bool {
 	}
 }
 
-// scan lists the module's packages and their imports as module-relative edges.
-func scan(cfg Config) ([]Edge, error) {
-	var edges []Edge
+// match returns the first rule that forbids e.
+func (c Config) match(e Edge) (Rule, bool) {
+	for _, r := range c.Rules {
+		if e.Test && !c.IncludeTests && r.Scope != ScopeTest {
+			continue
+		}
+		if !r.Scope.allows(e.Test) {
+			continue
+		}
+		if Match(r.From, e.From) && Match(r.To, e.To) {
+			return r, true
+		}
+	}
+
+	return Rule{}, false
+}
+
+// allows reports whether the scope reads a test or production import.
+func (s Scope) allows(test bool) bool {
+	switch s {
+	case ScopeProd:
+		return !test
+	case ScopeTest:
+		return test
+	case ScopeAny:
+		return true
+	default:
+		return false
+	}
+}
+
+// scan parses the module's packages and their imports.
+func scan(cfg Config) ([]Package, error) {
+	if cfg.ModulePath == "" || cfg.Root == "" {
+		return nil, errors.New("archgate: module path and root are required")
+	}
+
+	var pkgs []Package
 	err := filepath.WalkDir(cfg.Root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
-			return err
+			return fmt.Errorf("archgate: walk %s: %w", p, err)
 		}
 		if !d.IsDir() {
 			return nil
@@ -188,13 +350,14 @@ func scan(cfg Config) ([]Edge, error) {
 			return fmt.Errorf("archgate: import %s: %w", rel, err)
 		}
 
-		imports := info.Imports
-		if cfg.IncludeTests {
-			imports = append(imports, info.TestImports...)
+		pkg := Package{Path: rel, Name: info.Name}
+		for _, imp := range info.Imports {
+			pkg.Imports = append(pkg.Imports, Edge{From: rel, To: cfg.relative(imp)})
 		}
-		for _, imp := range imports {
-			edges = append(edges, Edge{From: rel, To: cfg.relative(imp)})
+		for _, imp := range info.TestImports {
+			pkg.Imports = append(pkg.Imports, Edge{From: rel, To: cfg.relative(imp), Test: true})
 		}
+		pkgs = append(pkgs, pkg)
 
 		return nil
 	})
@@ -202,7 +365,7 @@ func scan(cfg Config) ([]Edge, error) {
 		return nil, fmt.Errorf("archgate: walk %s: %w", cfg.Root, err)
 	}
 
-	return edges, nil
+	return pkgs, nil
 }
 
 // relative maps an import path to the module-relative form, or keeps it whole
@@ -230,6 +393,22 @@ func skipDir(name string) bool {
 	}
 }
 
+// sortFindings orders findings by package, import and rule.
+func sortFindings(findings []Finding) []Finding {
+	sort.Slice(findings, func(i, j int) bool {
+		if findings[i].From != findings[j].From {
+			return findings[i].From < findings[j].From
+		}
+		if findings[i].To != findings[j].To {
+			return findings[i].To < findings[j].To
+		}
+
+		return findings[i].Rule < findings[j].Rule
+	})
+
+	return findings
+}
+
 // sortedEdges returns the baseline's edges in a stable order.
 func sortedEdges(exceptions map[Edge]string) []Edge {
 	out := make([]Edge, 0, len(exceptions))
@@ -247,33 +426,11 @@ func sortedEdges(exceptions map[Edge]string) []Edge {
 	return out
 }
 
-// String renders the edge as "from -> to".
+// String renders the edge as "from -> to", with " (test)" for a test import.
 func (e Edge) String() string {
-	return e.From + " -> " + e.To
-}
-
-// LayerRules returns one deny rule for every ordered pair where a lower layer
-// imports a higher one, so a repo declares its ranks instead of writing each
-// pair by hand.
-func LayerRules(layers []Layer) []Rule {
-	var rules []Rule
-	for i, from := range layers {
-		for j, to := range layers {
-			if j <= i {
-				continue
-			}
-			for _, fromPattern := range from.Patterns {
-				for _, toPattern := range to.Patterns {
-					rules = append(rules, Rule{
-						Name:   "layer:" + from.Name + "->" + to.Name,
-						From:   fromPattern,
-						To:     toPattern,
-						Reason: from.Name + " must not import " + to.Name + " (a higher layer)",
-					})
-				}
-			}
-		}
+	if e.Test {
+		return e.From + " -> " + e.To + " (test)"
 	}
 
-	return rules
+	return e.From + " -> " + e.To
 }
