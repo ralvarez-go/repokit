@@ -8,6 +8,7 @@ consumer pins it as a tool (`go get -tool .../cmd/diagrams`) and runs it from a 
 - `task check` (fmt, align, lint, test, scan); `task test`, `task lint`, `task fmt`, `task scan`
 - `task check:style` (no one-line bodies, no separator comments, no anonymous interfaces), `task ci:local` (act)
 - `task tag VERSION=x.y.z`
+- `task scan:deps` — osv-scanner over every lockfile, all ecosystems (advisory; needs network).
 
 ## Layout
 
