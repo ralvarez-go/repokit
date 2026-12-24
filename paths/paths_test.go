@@ -28,8 +28,10 @@ func TestCheckAllowed(t *testing.T) {
 
 import (
 	"go.ralva.dev/lib/errkind"
+	"go.ralva.dev/fx"
 	"go.ralva.dev/identity/v3/auth"
 	"go.ralva.dev/ralvapass/client"
+	"go.ralva.dev/ralvarates/client"
 )
 `)
 	write(t, root, "go.mod", `module example.com/app

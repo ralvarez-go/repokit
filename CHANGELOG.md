@@ -6,6 +6,12 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-24
+### Added
+- `paths`: allow the `go.ralva.dev/fx`, `go.ralva.dev/ralvarates`, `go.ralva.dev/ralvamedia`,
+  and `go.ralva.dev/ralvacommerce` module trees so consumers importing `ralvarates/client` and
+  upcoming platform triad clients pass `paths:check`.
+
 ## [0.4.1] - 2026-12-17
 ### Added
 - `paths`: allow the `go.ralva.dev/ralvaledger` module tree. The ledger service publishes its
