@@ -234,8 +234,14 @@ func (s *scanner) rel(path string) string {
 // collectModules returns the module paths declared by the go.mod files under
 // root, so a repository may import its own packages.
 func collectModules(root string) ([]string, error) {
+	fsRoot, err := os.OpenRoot(root)
+	if err != nil {
+		return nil, fmt.Errorf("open root %s: %w", root, err)
+	}
+	defer func() { _ = fsRoot.Close() }()
+
 	var modules []string
-	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
+	err = filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -248,7 +254,11 @@ func collectModules(root string) ([]string, error) {
 		if entry.Name() != "go.mod" {
 			return nil
 		}
-		data, readErr := os.ReadFile(path)
+		rel, relErr := filepath.Rel(root, path)
+		if relErr != nil {
+			return fmt.Errorf("rel %s: %w", path, relErr)
+		}
+		data, readErr := fsRoot.ReadFile(rel)
 		if readErr != nil {
 			return fmt.Errorf("read %s: %w", path, readErr)
 		}
