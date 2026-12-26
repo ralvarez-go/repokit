@@ -9,7 +9,7 @@ set -euo pipefail
 # main lint gate: golangci-lint has no linter for this (see SKILL.md §14).
 
 EXIT_CODE=0
-PATTERN='(//|#|/\*)\s*[─═╔╗╚╝║╠╣╦╩╬╪╫╬─═]*[\s─═]*$'
+PATTERN='(//|#|/\*)[[:space:]]*[─═╔╗╚╝║╠╣╦╩╬╪╫]{3,}[[:space:]─═]*(\*/)?[[:space:]]*$'
 
 echo "Checking for separator comments..."
 
@@ -19,7 +19,7 @@ for ext in go py sh js ts tsx jsx; do
       echo "Found separator comment: $line"
       EXIT_CODE=1
     fi
-  done < <(grep -rn "$PATTERN" . \
+  done < <(grep -rnE "$PATTERN" . \
     --include="*.$ext" \
     --exclude-dir="vendor" \
     --exclude-dir="third_party" \
