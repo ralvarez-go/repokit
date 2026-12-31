@@ -8,6 +8,7 @@
 package paths
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"go/parser"
@@ -16,7 +17,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 )
 
@@ -131,11 +132,8 @@ func Check(cfg Config) (Result, error) {
 		return Result{}, fmt.Errorf("walk %s: %w", root, err)
 	}
 	result := Result{Violations: scan.violations}
-	sort.Slice(result.Violations, func(i, j int) bool {
-		if result.Violations[i].Path != result.Violations[j].Path {
-			return result.Violations[i].Path < result.Violations[j].Path
-		}
-		return result.Violations[i].Line < result.Violations[j].Line
+	slices.SortFunc(result.Violations, func(a, b Violation) int {
+		return cmp.Or(cmp.Compare(a.Path, b.Path), cmp.Compare(a.Line, b.Line))
 	})
 	if !result.OK() {
 		return result, ErrViolations

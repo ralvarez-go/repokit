@@ -7,6 +7,7 @@
 package archgate
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"go/ast"
@@ -18,7 +19,6 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 )
@@ -481,15 +481,12 @@ func skipDir(name string) bool {
 
 // sortFindings orders findings by package, import and rule.
 func sortFindings(findings []Finding) []Finding {
-	sort.Slice(findings, func(i, j int) bool {
-		if findings[i].From != findings[j].From {
-			return findings[i].From < findings[j].From
-		}
-		if findings[i].To != findings[j].To {
-			return findings[i].To < findings[j].To
-		}
-
-		return findings[i].Rule < findings[j].Rule
+	slices.SortFunc(findings, func(a, b Finding) int {
+		return cmp.Or(
+			cmp.Compare(a.From, b.From),
+			cmp.Compare(a.To, b.To),
+			cmp.Compare(a.Rule, b.Rule),
+		)
 	})
 
 	return findings
@@ -501,12 +498,8 @@ func sortedEdges(exceptions map[Edge]string) []Edge {
 	for e := range exceptions {
 		out = append(out, e)
 	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].From != out[j].From {
-			return out[i].From < out[j].From
-		}
-
-		return out[i].To < out[j].To
+	slices.SortFunc(out, func(a, b Edge) int {
+		return cmp.Or(cmp.Compare(a.From, b.From), cmp.Compare(a.To, b.To))
 	})
 
 	return out
