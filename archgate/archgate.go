@@ -384,6 +384,21 @@ func (s Scope) allows(test bool) bool {
 	}
 }
 
+// String renders the scope as "any", "prod" or "test"; an unknown value renders
+// as Scope(n), so a message never shows an empty or misleading name.
+func (s Scope) String() string {
+	switch s {
+	case ScopeAny:
+		return "any"
+	case ScopeProd:
+		return "prod"
+	case ScopeTest:
+		return "test"
+	default:
+		return "Scope(" + strconv.Itoa(int(s)) + ")"
+	}
+}
+
 // scan parses the module's packages and their imports.
 func scan(cfg Config) ([]Package, error) {
 	if cfg.ModulePath == "" || cfg.Root == "" {

@@ -6,6 +6,11 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `archgate`: `Scope` renders with `String`: `any`, `prod` or `test`, or `Scope(n)` for a value
+  outside the enum, so messages never show an empty scope name.
+
 ## [0.7.0] - 2026-12-24
 ### Added
 - `paths`: allow the `go.ralva.dev/fx`, `go.ralva.dev/ralvarates`, `go.ralva.dev/ralvamedia`,

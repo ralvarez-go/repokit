@@ -230,6 +230,29 @@ func TestScope(t *testing.T) {
 	}
 }
 
+func TestScopeString(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		want  string
+		scope archgate.Scope
+	}{
+		{"any", archgate.ScopeAny},
+		{"prod", archgate.ScopeProd},
+		{"test", archgate.ScopeTest},
+		{"Scope(200)", archgate.Scope(200)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.want, func(t *testing.T) {
+			t.Parallel()
+
+			if got := tt.scope.String(); got != tt.want {
+				t.Fatalf("Scope.String() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestUnreached(t *testing.T) {
 	t.Parallel()
 
