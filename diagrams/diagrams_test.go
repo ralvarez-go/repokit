@@ -93,6 +93,26 @@ func TestCheck_ignoresAnExampleInsideAFence(t *testing.T) {
 	}
 }
 
+// A marker inside a block body is body, not a second block: blocksOf skips the
+// body after a block (i = end - 1). Dropping that skip yields overlapping
+// blocks and transform then slices past its end, so the invariant is pinned here.
+func TestCheck_ignoresAMarkerInsideABody(t *testing.T) {
+	t.Chdir(t.TempDir())
+	writeTree(t, map[string]string{
+		"docs/diagrams/a.mmd": "flowchart LR\n    a --> b\n",
+		"docs/diagrams/b.mmd": "flowchart LR\n    b --> c\n",
+		"README.md":           "<!-- diagram: docs/diagrams/a.mmd -->\n<!-- diagram: docs/diagrams/b.mmd -->\n<!-- /diagram -->\n",
+	})
+
+	result, err := diagrams.Check(diagrams.Config{})
+	if !errors.Is(err, diagrams.ErrOrphan) {
+		t.Errorf("Check = %v, want ErrOrphan", err)
+	}
+	if len(result.Orphans) != 1 || result.Orphans[0] != "b.mmd" {
+		t.Errorf("Orphans = %v, want [b.mmd]", result.Orphans)
+	}
+}
+
 func TestCheck_rejectsAMalformedBlock(t *testing.T) {
 	t.Chdir(t.TempDir())
 	writeTree(t, map[string]string{
