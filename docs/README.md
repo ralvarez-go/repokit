@@ -21,3 +21,11 @@ Check: `python3 -I .claude/skills/docs-architect/scripts/docs_lint.py docs`
 
 No decisions, plans or changes yet. The package is described in the root
 [README](../README.md) and in [AGENTS.md](../AGENTS.md).
+
+## Diagrams
+
+Diagram sources live under `docs/diagrams/` as `.mmd` files alongside their committed `.svg`
+renders. Edit the `.mmd` source, never the `.svg`, and never gitignore the `.svg`. Render
+committed SVGs with `task docs:diagrams` (`mmdc` optional; skipped when absent because GitHub
+renders `.mmd` file views natively). See [`docs/diagrams/README.md`](diagrams/README.md) for
+the index of committed diagrams.
