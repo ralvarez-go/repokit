@@ -444,3 +444,94 @@ func TestCheckSymbolsFuncTypeAndErrors(t *testing.T) {
 		t.Fatalf("expected error for invalid glob pattern")
 	}
 }
+
+func TestXTestImportsAndSelfUnreached(t *testing.T) {
+	t.Parallel()
+
+	root := newModule(t, map[string]string{
+		"a/a.go":         "package a\n",
+		"a/a_test.go":    "package a_test\n\nimport (\n\t_ \"example.com/x/a\"\n\t_ \"example.com/x/forbidden\"\n)\n",
+		"a/i_test.go":    "package a\n\nimport _ \"example.com/x/forbidden\"\n",
+		"forbidden/f.go": "package forbidden\n",
+	})
+	cfg := baseConfig(root)
+	cfg.Rules = []archgate.Rule{
+		{
+			Name:   "no-forbidden-test",
+			From:   "a",
+			To:     "forbidden",
+			Reason: "no forbidden in tests",
+			Scope:  archgate.ScopeTest,
+		},
+	}
+
+	findings, err := archgate.Check(cfg)
+	if err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+	if len(findings) != 1 || !findings[0].Test || findings[0].To != "forbidden" {
+		t.Fatalf("findings = %v, want one deduplicated test finding for forbidden", findings)
+	}
+
+	unreached, err := archgate.Unreached(cfg)
+	if err != nil {
+		t.Fatalf("Unreached: %v", err)
+	}
+	if len(unreached) != 1 || unreached[0].To != "a" {
+		t.Fatalf("unreached = %v, want only a (self-import in a_test does not reach a)", unreached)
+	}
+}
+
+func TestCheckSymbolsSkipsNestedModule(t *testing.T) {
+	t.Parallel()
+
+	root := newModule(t, map[string]string{
+		"a/port.go":        "package a\n\ntype Fine interface{ Get() string }\n",
+		"nested/go.mod":    "module example.com/nested\n",
+		"nested/p/port.go": "package p\n\nimport b \"example.com/x/b\"\n\ntype Bad interface{ Get() b.Model }\n",
+	})
+	cfg := baseConfig(root)
+	rules := []archgate.SymbolRule{
+		{
+			Name:   "no-b",
+			Files:  "*/*.go",
+			Forbid: func(_, imp string) bool { return imp == "example.com/x/b" },
+			Reason: "no b",
+		},
+		{
+			Name:   "no-b-nested",
+			Files:  "nested/*/*.go",
+			Forbid: func(_, imp string) bool { return imp == "example.com/x/b" },
+			Reason: "no b",
+		},
+	}
+
+	findings, err := archgate.CheckSymbols(cfg, rules)
+	if err != nil {
+		t.Fatalf("CheckSymbols: %v", err)
+	}
+	if len(findings) != 0 {
+		t.Fatalf("findings = %v, want none (nested module skipped)", findings)
+	}
+}
+
+func TestSortDeterministicWithTestFlag(t *testing.T) {
+	t.Parallel()
+
+	root := newModule(t, map[string]string{
+		"a/a.go": "package a\n",
+	})
+	cfg := baseConfig(root)
+	cfg.Exceptions = map[archgate.Edge]string{
+		{From: "a", To: "b", Test: true}:  "stale test",
+		{From: "a", To: "b", Test: false}: "stale prod",
+	}
+
+	findings, err := archgate.Check(cfg)
+	if err != nil {
+		t.Fatalf("Check: %v", err)
+	}
+	if len(findings) != 2 || findings[0].Test || !findings[1].Test {
+		t.Fatalf("findings = %v, want prod edge before test edge", findings)
+	}
+}

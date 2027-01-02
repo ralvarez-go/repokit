@@ -195,6 +195,9 @@ func Unreached(cfg Config) ([]Finding, error) {
 			reached[p.Path] = true
 		}
 		for _, e := range p.Imports {
+			if e.To == p.Path {
+				continue
+			}
 			reached[e.To] = true
 		}
 	}
@@ -440,7 +443,19 @@ func scan(cfg Config) ([]Package, error) {
 		for _, imp := range info.Imports {
 			pkg.Imports = append(pkg.Imports, Edge{From: rel, To: cfg.relative(imp)})
 		}
+		seenTest := make(map[string]bool, len(info.TestImports)+len(info.XTestImports))
 		for _, imp := range info.TestImports {
+			if seenTest[imp] {
+				continue
+			}
+			seenTest[imp] = true
+			pkg.Imports = append(pkg.Imports, Edge{From: rel, To: cfg.relative(imp), Test: true})
+		}
+		for _, imp := range info.XTestImports {
+			if seenTest[imp] {
+				continue
+			}
+			seenTest[imp] = true
 			pkg.Imports = append(pkg.Imports, Edge{From: rel, To: cfg.relative(imp), Test: true})
 		}
 		pkgs = append(pkgs, pkg)
@@ -469,6 +484,19 @@ func (c Config) relative(imp string) string {
 	return to
 }
 
+// shouldSkipDir reports whether a subdirectory should be skipped because it
+// is a nested Go module or an ignored directory.
+func shouldSkipDir(root, p, name string) bool {
+	if p == root {
+		return false
+	}
+	if _, err := os.Stat(filepath.Join(p, "go.mod")); err == nil {
+		return true
+	}
+
+	return skipDir(name)
+}
+
 // skipDir reports whether a directory is never scanned.
 func skipDir(name string) bool {
 	switch name {
@@ -479,13 +507,26 @@ func skipDir(name string) bool {
 	}
 }
 
-// sortFindings orders findings by package, import and rule.
+// compareBool orders false before true.
+func compareBool(a, b bool) int {
+	if a == b {
+		return 0
+	}
+	if !a {
+		return -1
+	}
+
+	return 1
+}
+
+// sortFindings orders findings by package, import, rule and test flag.
 func sortFindings(findings []Finding) []Finding {
 	slices.SortFunc(findings, func(a, b Finding) int {
 		return cmp.Or(
 			cmp.Compare(a.From, b.From),
 			cmp.Compare(a.To, b.To),
 			cmp.Compare(a.Rule, b.Rule),
+			compareBool(a.Test, b.Test),
 		)
 	})
 
@@ -499,7 +540,11 @@ func sortedEdges(exceptions map[Edge]string) []Edge {
 		out = append(out, e)
 	}
 	slices.SortFunc(out, func(a, b Edge) int {
-		return cmp.Or(cmp.Compare(a.From, b.From), cmp.Compare(a.To, b.To))
+		return cmp.Or(
+			cmp.Compare(a.From, b.From),
+			cmp.Compare(a.To, b.To),
+			compareBool(a.Test, b.Test),
+		)
 	})
 
 	return out
@@ -541,7 +586,7 @@ func checkSymbolRule(cfg Config, r SymbolRule) ([]Finding, error) {
 			return fmt.Errorf("archgate: walk %s: %w", p, err)
 		}
 		if d.IsDir() {
-			if p != cfg.Root && skipDir(d.Name()) {
+			if shouldSkipDir(cfg.Root, p, d.Name()) {
 				return filepath.SkipDir
 			}
 
