@@ -15,11 +15,14 @@ package diagrams
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+
+	"go.ralva.dev/lib/fileio"
 )
 
 const (
@@ -201,7 +204,14 @@ func syncFile(path string, referenced map[string]bool) (bool, error) {
 	if err != nil || !changed {
 		return false, err
 	}
-	if err = os.WriteFile(path, []byte(out), fileMode); err != nil {
+	if err = fileio.WriteFileFunc(path, func(w io.Writer) error {
+		_, writeErr := io.WriteString(w, out)
+		if writeErr != nil {
+			return fmt.Errorf("write %s: %w", path, writeErr)
+		}
+
+		return nil
+	}, fileio.Options{Perm: fileMode, PreserveExisting: true}); err != nil {
 		return false, fmt.Errorf("write %s: %w", path, err)
 	}
 

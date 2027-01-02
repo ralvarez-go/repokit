@@ -2,10 +2,13 @@ package diagrams
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"regexp"
 	"strconv"
 	"strings"
+
+	"go.ralva.dev/lib/fileio"
 )
 
 const (
@@ -68,8 +71,14 @@ func BakeSVG(path string) (bool, error) {
 	if !changed {
 		return false, nil
 	}
-	//nolint:gosec // G703: caller-supplied diagram SVG path
-	if err := os.WriteFile(path, []byte(doc), fileMode); err != nil {
+	if err := fileio.WriteFileFunc(path, func(w io.Writer) error {
+		_, writeErr := io.WriteString(w, doc)
+		if writeErr != nil {
+			return fmt.Errorf("write %s: %w", path, writeErr)
+		}
+
+		return nil
+	}, fileio.Options{Perm: fileMode, PreserveExisting: true}); err != nil {
 		return false, fmt.Errorf("diagrams: write %s: %w", path, err)
 	}
 
