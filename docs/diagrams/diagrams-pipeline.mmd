@@ -1,0 +1,10 @@
+flowchart LR
+    src["docs/diagrams/<name>.mmd"] --> sync["go tool diagrams / diagrams.Sync"]
+    sync --> md["Markdown blocks (diagram comment markers)"]
+    src --> chk["go tool diagrams check / diagrams.Check"]
+    md --> chk
+    chk -. "fails on" .-> errs["ErrStale, ErrOrphan, ErrMalformedBlock, ErrMissingSource"]
+    src --> mmdc["mmdc (local render)"]
+    mmdc --> svg["docs/diagrams/<name>.svg"]
+    svg --> bake["go tool diagrams bake / diagrams.BakeSVG"]
+    bake --> out["Viewer-safe SVG (white rect + xml:space=preserve)"]

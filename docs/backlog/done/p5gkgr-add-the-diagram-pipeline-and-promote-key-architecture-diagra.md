@@ -17,3 +17,5 @@ Work:
 - add the `## Diagrams` rule to `docs/README.md` when the docs tree exists;
 Done means: promote the key architecture diagrams exists in `docs/diagrams/` with committed renders, and the
 README lists every diagram.
+
+**2027-01-02 done:** Added `docs/diagrams/{architecture,diagrams-pipeline}.{mmd,svg}` and updated `docs/diagrams/README.md`. `task docs:diagrams` exits 0 and `docs_lint.py` reports 22 docs, 0 errors, 0 warnings.

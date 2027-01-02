@@ -1,0 +1,43 @@
+flowchart TB
+    subgraph consumers["House Go Repositories"]
+        tool["go tool diagrams / go tool paths"]
+        archt["internal/archtest (e.g. finance)"]
+        stgate["Taskfile style gates"]
+    end
+
+    subgraph repokit["go.ralva.dev/repokit"]
+        subgraph cli["CLIs (cobra)"]
+            cmdd["cmd/diagrams (sync, check, bake)"]
+            cmdp["cmd/paths (--root, --allow)"]
+        end
+
+        subgraph pkgs["Libraries"]
+            diag["diagrams: Sync, Check, BakeSVG"]
+            paths["paths: Check, DefaultAllowed"]
+            arch["archgate: Check, Unreached, PackageNames, LayerRules, CheckSymbols"]
+        end
+
+        subgraph sh["Shell Checks"]
+            s1["scripts/check-no-anonymous-interfaces.sh"]
+            s2["scripts/check-no-oneline-functions.sh"]
+            s3["scripts/check-no-separator-comments.sh"]
+        end
+    end
+
+    subgraph deps["Direct Dependencies (go.mod)"]
+        cobra["github.com/spf13/cobra"]
+        fileio["go.ralva.dev/lib/fileio"]
+        stdlib["Go stdlib (go/ast, go/build, go/parser)"]
+    end
+
+    tool --> cmdd
+    tool --> cmdp
+    archt --> arch
+    stgate --> sh
+    cmdd --> diag
+    cmdd --> cobra
+    cmdp --> paths
+    cmdp --> cobra
+    diag --> fileio
+    paths --> stdlib
+    arch --> stdlib
