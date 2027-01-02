@@ -31,11 +31,12 @@ block (like the example above) is an example, not a block, and is left alone.
 
 ```bash
 go get -tool go.ralva.dev/repokit/cmd/diagrams@latest
-go tool diagrams          # write
-go tool diagrams -check   # fail on a stale block or an orphan source
+go tool diagrams                     # write (alias: sync)
+go tool diagrams check               # fail on a stale block or an orphan source
+go tool diagrams bake a.svg b.svg    # bake white background + xml:space="preserve"
 ```
 
-Flags: `-sources` (default `docs/diagrams`), `-roots` (default `README.md,docs`), `-check`. The roots and the sources directory must exist: a repository without `docs/` passes `-roots README.md`, and one without diagrams should not add the task.
+Persistent flags: `--sources` (default `docs/diagrams`), `--roots` (default `README.md,docs`). The roots and the sources directory must exist: a repository without `docs/` passes `--roots README.md`, and one without diagrams should not add the task.
 
 A consumer's `Taskfile.yml`:
 
