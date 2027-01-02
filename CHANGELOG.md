@@ -6,10 +6,22 @@ to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-### Added
+## [0.8.0] - 2027-01-02
 
-- `archgate`: `Scope` renders with `String`: `any`, `prod` or `test`, or `Scope(n)` for a value
-  outside the enum, so messages never show an empty scope name.
+### Added
+- `diagrams`: `BakeSVG` (`diagrams/bake.go`) with unit tests and Cobra subcommands in `cmd/diagrams` (`sync`, `check`, `bake`).
+- `archgate`: `Scope.String` (`any`, `prod`, `test`, or `Scope(n)`).
+- Unit tests for CLI commands and `archgate`, plus repository diagrams under `docs/diagrams/`.
+
+### Changed
+- `diagrams`: atomic writes via `go.ralva.dev/lib/fileio@v0.2.0` in `diagrams/{diagrams,bake}.go`.
+- `cmd/paths`: migrated CLI onto `github.com/spf13/cobra@v1.10.2`.
+- Replaced `sort.Slice` with `slices.SortFunc` and enabled full `gosec` lint gate.
+
+### Fixed
+- `archgate`: closed test import and sort gaps.
+- `paths`: read `go.mod` files via `os.OpenRoot`.
+- Tightened separator comment regex.
 
 ## [0.7.0] - 2026-12-24
 ### Added
