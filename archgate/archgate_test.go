@@ -398,3 +398,49 @@ func TestCheckSymbols(t *testing.T) {
 		t.Fatalf("findings = %v, want the test file too", findings)
 	}
 }
+
+func TestEdgeString(t *testing.T) {
+	t.Parallel()
+
+	prod := archgate.Edge{From: "a", To: "b"}
+	if got := prod.String(); got != "a -> b" {
+		t.Errorf("prod.String() = %q, want %q", got, "a -> b")
+	}
+
+	testEdge := archgate.Edge{From: "a", To: "b", Test: true}
+	if got := testEdge.String(); got != "a -> b (test)" {
+		t.Errorf("testEdge.String() = %q, want %q", got, "a -> b (test)")
+	}
+}
+
+func TestCheckSymbolsFuncTypeAndErrors(t *testing.T) {
+	t.Parallel()
+
+	if _, err := archgate.CheckSymbols(archgate.Config{}, nil); err == nil {
+		t.Fatalf("expected error for missing module path and root")
+	}
+
+	root := newModule(t, map[string]string{
+		"a/fn.go":          "package a\n\nimport (\n\tb \"example.com/x/b\"\n\t_ \"example.com/x/ignored\"\n)\n\ntype Handler func(b.Model)\n",
+		"vendor/v/skip.go": "package v\n\nimport b \"example.com/x/b\"\n\ntype Skip interface{ Get() b.Model }\n",
+	})
+	cfg := baseConfig(root)
+	rules := []archgate.SymbolRule{{
+		Name:   "no-b-in-sig",
+		Files:  "*/*.go",
+		Forbid: func(_, imp string) bool { return imp == "example.com/x/b" },
+		Reason: "no cross-context type",
+	}}
+	findings, err := archgate.CheckSymbols(cfg, rules)
+	if err != nil {
+		t.Fatalf("CheckSymbols: %v", err)
+	}
+	if len(findings) != 1 || findings[0].From != "a/fn.go" {
+		t.Fatalf("findings = %v, want only a/fn.go", findings)
+	}
+
+	badRules := []archgate.SymbolRule{{Name: "bad-glob", Files: "["}}
+	if _, err := archgate.CheckSymbols(cfg, badRules); err == nil {
+		t.Fatalf("expected error for invalid glob pattern")
+	}
+}
